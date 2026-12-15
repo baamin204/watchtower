@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>watchtower · {% block title %}{% endblock %}</title>
+  <meta name="description" content="watchtower v2 — wide recon & attack-surface monitoring">
+  <meta name="author" content="{{ brand.name }}">
+  <meta name="theme-color" content="#1c1c1e">
+  <link rel="icon" type="image/svg+xml" href="/static/favicon.svg">
+  <link rel="apple-touch-icon" href="/static/logo.svg">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@picocss/pico@2/css/pico.min.css">
+  <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <nav class="container-fluid">
+    <ul>
+      <li>
+        <a href="/" class="brand" title="watchtower v2 by {{ brand.name }}">
+          <img src="/static/logo.svg" alt="" class="brand-mark" width="34" height="34">
+          <strong>watchtower</strong> <small>v2</small>
+        </a>
+      </li>
+    </ul>
+    <ul>
+      <li><a href="/">Dashboard</a></li>
+      <li><a href="/targets">Targets</a></li>
+      <li><a href="/adhoc">Ad-hoc</a></li>
+      <li><a href="/runs">Runs</a></li>
+      <li><a href="/changes">Changes</a></li>
+      <li><a href="/docs" target="_blank">API</a></li>
+    </ul>
+  </nav>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+
+  <footer class="container site-footer">
+    <small>watchtower v2 · wide recon · scope checks always on</small>
+    <small class="credit">
+      {% if brand.url %}
+      <a href="{{ brand.url }}" target="_blank" rel="noopener" title="Built by {{ brand.name }}">
+        <img src="/static/logo.svg" alt="" width="20" height="20">
+        Built by <strong>{{ brand.name }}</strong>
+      </a>
+      {% else %}
+      <span title="Built by {{ brand.name }}">
+        <img src="/static/logo.svg" alt="" width="20" height="20">
+        Built by <strong>{{ brand.name }}</strong>
+      </span>
+      {% endif %}
+    </small>
+  </footer>
+
+  <script>
+    (function () {
+      var needs = {ns: "subdomains", http: "lives", ports: "lives", nuclei: "http"};
+      var producers = {subdomains: "enum", lives: "ns", http: "http"};
+      var names = {subdomains: "subdomains", lives: "public live hosts", http: "HTTP results"};
+
+      // Controls can live outside the <form> and reference it with the HTML5
+      // form="…" attribute (used by the per-row "Run full" buttons).
+      function collect(form, selector) {
+        var items = Array.prototype.slice.call(form.querySelectorAll(selector));
+        if (form.id) {
+          items = items.concat(Array.prototype.slice.call(
+            document.querySelectorAll(selector + '[form="' + form.id + '"]')
+          ));
+        }
+        return items;
+      }
+
+      document.querySelectorAll("form[data-pipeline]").forEach(function (form) {
+        var boxes = collect(form, 'input[name="stages"]');
+        var scopeBoxes = collect(form, "input[data-scope]");
+        if (!boxes.length && !scopeBoxes.length) return;
+
+        var selectAll = form.querySelector("[data-select-all]");
+        var scopeAll = form.querySelector("[data-select-all-scopes]");
+        var warning = form.querySelector("[data-deps]");
+        var buttons = collect(form, 'button[type="submit"]');
+        var busy = form.dataset.busy === "1";
+        var counts = {
+          subdomains: parseInt(form.dataset.countSubdomains || "0", 10),
+          lives: parseInt(form.dataset.countLives || "0", 10),
+          http: parseInt(form.dataset.countHttp || "0", 10)
+        };
+
+        function label(value) {
+          var box = boxes.filter(function (b) { return b.value === value; })[0];
+          return box ? (box.dataset.label || value) : value;
+        }
+
+        function checked(list) {
+          return list.filter(function (b) { return b.checked; });
+        }
+
+        function update() {
+          var selected = checked(boxes).map(function (b) { return b.value; });
+          var chosenScopes = checked(scopeBoxes);
+          var messages = [];
+
+          Object.keys(needs).forEach(function (stage) {
+            var need = needs[stage];
+            if (selected.indexOf(stage) === -1) return;
+            if (counts[need] > 0) return;
+            if (selected.indexOf(producers[need]) !== -1) return;
+            messages.push(
+              label(stage) + " needs existing " + names[need] +
+              ", but there are none. Also select \u201c" + label(producers[need]) + "\u201d or run it first."
+            );
+          });
+
+          if (scopeBoxes.length && chosenScopes.length === 0) {
+            messages.push(
+              "Select at least one scope — with no scope ticked there is nothing to run on."
+            );
+          }
+
+          if (warning) {
+            warning.hidden = messages.length === 0;
+            warning.innerHTML = messages.length
+              ? "<strong>Warning</strong><ul>" +
+                messages.map(function (m) { return "<li>" + m + "</li>"; }).join("") +
+                "</ul>"
+              : "";
+          }
+
+          var noStages = boxes.length > 0 && selected.length === 0;
+          var noScopes = scopeBoxes.length > 0 && chosenScopes.length === 0;
+          buttons.forEach(function (button) {
+            var needsStage = button.dataset.requiresStage !== "0";
+            button.disabled = busy || noScopes || (needsStage && noStages);
+          });
+
+          if (selectAll) {
+            selectAll.checked = selected.length === boxes.length;
+            selectAll.indeterminate = selected.length > 0 && selected.length < boxes.length;
+          }
+          if (scopeAll) {
+            scopeAll.checked = chosenScopes.length === scopeBoxes.length;
+            scopeAll.indeterminate = chosenScopes.length > 0 && chosenScopes.length < scopeBoxes.length;
+          }
+        }
+
+        boxes.forEach(function (box) { box.addEventListener("change", update); });
+        scopeBoxes.forEach(function (box) { box.addEventListener("change", update); });
+
+        if (selectAll) {
+          selectAll.addEventListener("change", function () {
+            boxes.forEach(function (box) { box.checked = selectAll.checked; });
+            update();
+          });
+        }
+        if (scopeAll) {
+          scopeAll.addEventListener("change", function () {
+            scopeBoxes.forEach(function (box) { box.checked = scopeAll.checked; });
+            update();
+          });
+        }
+        update();
+      });
+    })();
+  </script>
+  <script>
+    (function () {
+      var here = location.pathname;
+      document.querySelectorAll("nav.container-fluid ul:last-child a").forEach(function (a) {
+        var href = a.getAttribute("href") || "";
+        if (!href || href.indexOf("http") === 0) return;
+        var on = href === "/" ? here === "/" : (here === href || here.indexOf(href + "/") === 0);
+        if (on) a.classList.add("nav-active");
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% block title %}Changes{% endblock %}
+
+{% block content %}
+<hgroup>
+  <h1>Changes</h1>
+  <p>Everything discovered in the last 24 hours.</p>
+</hgroup>
+
+<section class="counts">
+  <span><strong>{{ fresh_subdomains | length }}</strong> new subdomains</span>
+  <span><strong>{{ fresh_lives | length }}</strong> new live hosts</span>
+  <span><strong>{{ fresh_http | length }}</strong> new HTTP services</span>
+  <span><strong>{{ fresh_ports | length }}</strong> new open ports</span>
+  <span><strong>{{ fresh_dns_count }}</strong> new DNS records</span>
+</section>
+
+<h2>New open ports</h2>
+{% if fresh_ports %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Program</th><th>Subdomain</th><th>IP</th><th class="num">Port</th><th>Protocol</th><th>Found</th></tr></thead>
+  <tbody>
+    {% for row in fresh_ports %}
+    <tr>
+      <td>{{ row.program_name }}</td>
+      <td class="mono">{{ row.subdomain }}</td>
+      <td class="mono small">{{ row.ip }}</td>
+      <td class="num"><strong>{{ row.port }}</strong></td>
+      <td class="small">{{ row.protocol }}</td>
+      <td class="small">{{ row.created_date.strftime("%Y-%m-%d %H:%M") if row.created_date else "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p class="muted">No new ports yet.</p>
+{% endif %}
+
+<h2>New HTTP services</h2>
+{% if fresh_http %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Program</th><th>Subdomain</th><th>Status</th><th>Title</th><th>Found</th></tr></thead>
+  <tbody>
+    {% for row in fresh_http %}
+    <tr>
+      <td>{{ row.program_name }}</td>
+      <td class="mono">{{ row.subdomain }}</td>
+      <td class="num">{{ row.status_code }}</td>
+      <td>{{ row.title or "" }}</td>
+      <td class="small">{{ row.created_date.strftime("%Y-%m-%d %H:%M") if row.created_date else "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p class="muted">No new HTTP services yet.</p>
+{% endif %}
+
+<h2>New live hosts</h2>
+{% if fresh_lives %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Program</th><th>Subdomain</th><th>IPs</th><th>Tag</th><th>Found</th></tr></thead>
+  <tbody>
+    {% for row in fresh_lives %}
+    <tr>
+      <td>{{ row.program_name }}</td>
+      <td class="mono">{{ row.subdomain }}</td>
+      <td class="mono small">{{ row.ips | join(", ") }}</td>
+      <td><span class="badge tag-{{ row.tag or 'unknown' }}">{{ row.tag or "unknown" }}</span></td>
+      <td class="small">{{ row.created_date.strftime("%Y-%m-%d %H:%M") if row.created_date else "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p class="muted">No new live hosts yet.</p>
+{% endif %}
+
+<h2>New subdomains</h2>
+{% if fresh_subdomains %}
+<div class="table-wrap"><table>
+  <thead><tr><th>Program</th><th>Subdomain</th><th>Providers</th><th>Found</th></tr></thead>
+  <tbody>
+    {% for row in fresh_subdomains %}
+    <tr>
+      <td>{{ row.program_name }}</td>
+      <td class="mono">{{ row.subdomain }}</td>
+      <td class="small">{{ row.providers | join(", ") }}</td>
+      <td class="small">{{ row.created_date.strftime("%Y-%m-%d %H:%M") if row.created_date else "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% else %}
+<p class="muted">No new subdomains yet.</p>
+{% endif %}
+{% endblock %}

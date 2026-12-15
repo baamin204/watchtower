@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Run {{ run.stage | stage_label }}{% endblock %}
+
+{% block content %}
+<hgroup>
+  <h1>{{ stage_label }}</h1>
+  <p>
+    program: <strong>{{ run.program_name or "ALL" }}</strong>
+    {% if run.scope %}· scope: <span class="mono">{{ run.scope | replace(",", ", ") }}</span>{% endif %}
+    · status: <span class="badge status-{{ run.status }}">{{ run.status }}</span>
+  </p>
+</hgroup>
+
+<div class="table-wrap"><table class="meta">
+  <tbody>
+    <tr><th>Run ID</th><td class="mono">{{ run.id }}</td></tr>
+    <tr><th>Started</th><td>{{ run.started_at.strftime("%Y-%m-%d %H:%M:%S") if run.started_at else "—" }}</td></tr>
+    <tr><th>Finished</th><td>{{ run.finished_at.strftime("%Y-%m-%d %H:%M:%S") if run.finished_at else "—" }}</td></tr>
+    <tr><th>Exit code</th><td>{{ run.exit_code if run.exit_code is not none else "—" }}</td></tr>
+    <tr><th>Log file</th><td class="mono small">{{ run.log_path }}</td></tr>
+  </tbody>
+</table></div>
+
+<details>
+  <summary>Command</summary>
+  <pre class="command">{{ run.command }}</pre>
+</details>
+
+{% if running %}
+<form method="post" action="/runs/{{ run.id }}/stop" class="runbar">
+  <button type="submit" class="secondary">Stop run</button>
+</form>
+{% endif %}
+
+{% include "_log.html" %}
+{% endblock %}

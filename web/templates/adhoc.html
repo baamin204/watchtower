@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block title %}Ad-hoc recon{% endblock %}
+
+{% block content %}
+<hgroup>
+  <h1>Ad-hoc recon</h1>
+  <p>Run a one-off wide recon on a single domain. Results stay separate from your targets and can be wiped with one click.</p>
+</hgroup>
+
+{% if error %}
+<article class="notice">
+  {% if error == "invalid" %}⚠️ That doesn't look like a valid domain.
+  {% elif error == "stage" %}⚠️ Unknown stage.
+  {% elif error == "busy" %}⚠️ Another run is already in progress — <a href="/runs">see runs</a>.
+  {% elif error == "target" %}⚠️ That name is already used by a target. Use its program page instead.
+  {% elif error.startswith("scope:") %}⚠️ This domain is already a scope of target <strong>{{ error.split(":", 1)[1] }}</strong>.
+  {% else %}⚠️ {{ error }}{% endif %}
+</article>
+{% endif %}
+
+{% if active_run %}
+<article class="notice">
+  ⏳ A run is already in progress — <a href="/runs/{{ active_run }}">view live log</a>.
+</article>
+{% endif %}
+
+<article>
+  <header><strong>New one-off recon</strong></header>
+  <form method="post" action="/adhoc/start" class="pipeline"
+        data-pipeline
+        data-count-subdomains="0"
+        data-count-lives="0"
+        data-count-http="0"
+        {% if active_run %}data-busy="1"{% endif %}>
+    <input type="text" name="domain" required placeholder="example.com" aria-label="Domain">
+
+    <fieldset class="stage-picker">
+      <legend>
+        Stages
+        <label class="inline-check"><input type="checkbox" data-select-all checked> select all</label>
+      </legend>
+      {% for stage in stage_order if stage != "full" %}
+      <label class="stage-item">
+        <input type="checkbox" name="stages" value="{{ stage }}" data-label="{{ stages[stage] }}" checked>
+        {{ stages[stage] }}
+      </label>
+      {% endfor %}
+    </fieldset>
+
+    <div class="runbar">
+      <button type="submit" {% if active_run %}disabled{% endif %}>Run</button>
+    </div>
+
+    <div class="notice deps" data-deps hidden></div>
+  </form>
+  <p class="small muted">Full runs enum (crtsh, subfinder, abuseipdb, wayback, gau, chaos) → ns → dns → http → ports → nuclei, all without touching your target list.</p>
+</article>
+
+<h2>Recent ad-hoc domains</h2>
+{% if not items %}
+<article>Nothing yet. Start one above.</article>
+{% else %}
+<div class="table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Domain</th>
+      <th class="num">Subs</th>
+      <th class="num">Live</th>
+      <th class="num">HTTP</th>
+      <th class="num">Ports</th>
+      <th class="num">DNS</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in items %}
+    <tr>
+      <td><a href="/adhoc/{{ item.program.program_name }}"><strong class="mono">{{ item.program.program_name }}</strong></a></td>
+      <td class="num">{{ item.counts.subdomains }}</td>
+      <td class="num">{{ item.counts.lives }}</td>
+      <td class="num">{{ item.counts.http }}</td>
+      <td class="num">{{ item.counts.ports }}</td>
+      <td class="num">{{ item.counts.dns }}</td>
+      <td>
+        <form method="post" action="/adhoc/{{ item.program.program_name }}/delete"
+              onsubmit="return confirm('Delete all ad-hoc data for {{ item.program.program_name }}?');">
+          <button type="submit" class="outline compact danger">Delete</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endblock %}

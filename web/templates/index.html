@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Dashboard{% endblock %}
+
+{% block content %}
+<div class="page-head">
+  <hgroup>
+    <h1>Dashboard</h1>
+    <p>Attack surface inventory across all programs.</p>
+  </hgroup>
+  <form method="post" action="/tools/update" class="tools-form">
+    <button type="submit" class="outline compact" {% if active_run %}disabled{% endif %}
+            title="Install or update subfinder, dnsx, httpx, naabu, nuclei, gau, waybackurls, unfurl and cut-cdn to their latest versions">
+      &#8635; Update tools
+    </button>
+    <small class="muted">latest Go recon tools</small>
+  </form>
+</div>
+
+{% if active_run %}
+<article class="notice">
+  ⏳ A run is already in progress — <a href="/runs/{{ active_run }}">view live log</a>.
+</article>
+{% endif %}
+
+{% if not programs %}
+<article>
+  <strong>No programs yet.</strong>
+  Add one on the <a href="/targets">Targets</a> page.
+</article>
+{% endif %}
+
+<form method="post" action="/runs/start" class="pipeline"
+      data-pipeline
+      data-count-subdomains="{{ totals.subdomains }}"
+      data-count-lives="{{ totals.public_lives }}"
+      data-count-http="{{ totals.http }}"
+      {% if active_run %}data-busy="1"{% endif %}>
+  <input type="hidden" name="program_name" value="__all__">
+
+  <fieldset class="stage-picker">
+    <legend>
+      Stages (all programs)
+      <label class="inline-check"><input type="checkbox" data-select-all checked> select all</label>
+    </legend>
+    {% for stage in stage_order if stage != "full" %}
+    <label class="stage-item">
+      <input type="checkbox" name="stages" value="{{ stage }}" data-label="{{ stages[stage] }}" checked>
+      {{ stages[stage] }}
+    </label>
+    {% endfor %}
+  </fieldset>
+
+  <div class="runbar">
+    <button type="submit" {% if active_run %}disabled{% endif %}>Run selected on all programs</button>
+  </div>
+
+  <div class="notice deps" data-deps hidden></div>
+</form>
+
+{% if programs %}
+<div class="table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Program</th>
+      <th>Scopes</th>
+      <th class="num">Subdomains</th>
+      <th class="num">Live</th>
+      <th class="num">HTTP</th>
+      <th class="num">Ports</th>
+      <th class="num">DNS</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in programs %}
+    <tr>
+      <td><a href="/program/{{ item.program.program_name }}"><strong>{{ item.program.program_name }}</strong></a></td>
+      <td class="scopes-cell">
+        <form id="run-{{ loop.index }}" method="post" action="/runs/start" class="row-run"
+              data-pipeline
+              {% if active_run %}data-busy="1"{% endif %}>
+          <input type="hidden" name="program_name" value="{{ item.program.program_name }}">
+          <input type="hidden" name="run_mode" value="full">
+          <div class="scope-chips">
+            <label class="scope-chip scope-all">
+              <input type="checkbox" data-select-all-scopes checked>
+              <span>all scopes</span>
+            </label>
+            {% for current_scope in item.program.scopes %}
+            <label class="scope-chip">
+              <input type="checkbox" name="scopes" value="{{ current_scope }}" data-scope checked>
+              <span>{{ current_scope }}</span>
+            </label>
+            {% endfor %}
+          </div>
+          <div class="notice deps" data-deps hidden></div>
+        </form>
+      </td>
+      <td class="num">{{ item.counts.subdomains }}</td>
+      <td class="num">{{ item.counts.lives }}</td>
+      <td class="num">{{ item.counts.http }}</td>
+      <td class="num">{{ item.counts.ports }}</td>
+      <td class="num">{{ item.counts.dns }}</td>
+      <td>
+        <button type="submit" form="run-{{ loop.index }}" class="outline compact"
+                data-requires-stage="0" {% if active_run %}disabled{% endif %}>Run full</button>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endblock %}

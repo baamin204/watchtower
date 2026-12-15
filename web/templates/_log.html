@@ -1,0 +1,13 @@
+<div id="logbox"
+     {% if running %}hx-get="/runs/{{ run.id }}/log" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  <header>
+    Live log
+    <span class="badge status-{{ run.status }}">{{ run.status }}</span>
+    {% if running %}<span class="small muted">refreshing every 2s…</span>{% endif %}
+  </header>
+  {% if log %}
+  <pre class="log">{{ log }}</pre>
+  {% else %}
+  <pre class="log muted">waiting for output…</pre>
+  {% endif %}
+</div>

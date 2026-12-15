@@ -1,0 +1,21 @@
+# secrets / local config
+config/.env
+
+# python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# runtime data & logs
+data/
+*.log
+
+# user targets (MongoDB is the source of truth; these are a local backup)
+programs/*.json
+
+# 270 MB local chaos dataset — optional, not part of the repo
+chaos/
+
+# macOS
+.DS_Store

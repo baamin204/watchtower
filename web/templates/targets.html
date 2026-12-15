@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block title %}Targets{% endblock %}
+
+{% block content %}
+<hgroup>
+  <h1>Targets</h1>
+  <p>Add, edit or remove programs. Every change is saved to MongoDB and to <code>programs/*.json</code>.</p>
+</hgroup>
+
+{% if error %}
+<article class="notice">⚠️ {{ error }}</article>
+{% endif %}
+
+{% if active_run %}
+<article class="notice">
+  ⏳ A run is already in progress — <a href="/runs/{{ active_run }}">view live log</a>.
+</article>
+{% endif %}
+
+<article>
+  <header><strong>{% if edit %}Edit {{ edit.program_name }}{% else %}Add a program{% endif %}</strong></header>
+  <form method="post" action="/targets/save">
+    <input type="hidden" name="original_name" value="{{ edit.program_name if edit else '' }}">
+
+    <label>Program name
+      <input name="program_name" required maxlength="64"
+             value="{{ edit.program_name if edit else '' }}"
+             {% if edit %}readonly{% endif %}
+             placeholder="acme">
+    </label>
+
+    <label>Scopes (one per line)
+      <textarea name="scopes" rows="4" required
+                placeholder="example.com&#10;app.example.com">{{ edit.scopes | join("\n") if edit else "" }}</textarea>
+    </label>
+
+    <label>Out of scope (one per line, optional)
+      <textarea name="ooscopes" rows="2"
+                placeholder="internal.example.com">{{ edit.ooscopes | join("\n") if edit else "" }}</textarea>
+    </label>
+
+    <button type="submit">Save</button>
+    {% if edit %}<a href="/targets" role="button" class="secondary outline">Cancel</a>{% endif %}
+  </form>
+</article>
+
+{% if not programs %}
+<article>No targets yet. Add your first program above.</article>
+{% else %}
+<div class="table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Program</th>
+      <th>Scopes</th>
+      <th class="num">Subs</th>
+      <th class="num">Live</th>
+      <th class="num">HTTP</th>
+      <th class="num">Ports</th>
+      <th class="num">DNS</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for item in programs %}
+    <tr>
+      <td><a href="/program/{{ item.program.program_name }}"><strong>{{ item.program.program_name }}</strong></a></td>
+      <td class="mono small">{{ item.program.scopes | join(", ") }}</td>
+      <td class="num">{{ item.counts.subdomains }}</td>
+      <td class="num">{{ item.counts.lives }}</td>
+      <td class="num">{{ item.counts.http }}</td>
+      <td class="num">{{ item.counts.ports }}</td>
+      <td class="num">{{ item.counts.dns }}</td>
+      <td>
+        <div class="actions">
+          <a href="/targets?edit={{ item.program.program_name }}" role="button" class="outline compact">Edit</a>
+          <form method="post" action="/targets/{{ item.program.program_name }}/delete"
+                onsubmit="return confirm('Delete {{ item.program.program_name }}?');">
+            <label class="check small">
+              <input type="checkbox" name="delete_data" value="1" checked>
+              delete data
+            </label>
+            <button type="submit" class="outline compact danger">Delete</button>
+          </form>
+        </div>
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endblock %}

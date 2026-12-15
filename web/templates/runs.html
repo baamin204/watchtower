@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}Runs{% endblock %}
+
+{% block content %}
+<hgroup>
+  <h1>Runs</h1>
+  <p>Every pipeline execution triggered from the UI.</p>
+</hgroup>
+
+{% if busy %}
+<article class="notice">⏳ Another run is still in progress. Wait for it to finish (or stop it) before starting a new one.</article>
+{% endif %}
+
+{% if active_run %}
+<article class="notice">
+  ⏳ Running now — <a href="/runs/{{ active_run }}">view live log</a>.
+</article>
+{% endif %}
+
+{% if not runs %}
+<article>No runs yet. Start one from the <a href="/">dashboard</a>.</article>
+{% else %}
+<div class="table-wrap"><table>
+  <thead>
+    <tr>
+      <th>Stage</th>
+      <th>Program</th>
+      <th>Scope</th>
+      <th>Status</th>
+      <th>Started</th>
+      <th>Finished</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for run in runs %}
+    <tr>
+      <td>{{ run.stage | stage_label }}</td>
+      <td>{{ run.program_name or "ALL" }}</td>
+      <td class="mono small">{{ (run.scope | replace(",", ", ")) if run.scope else "—" }}</td>
+      <td>
+        <span class="badge status-{{ run.status }}">{{ run.status }}</span>
+        {% if run.exit_code is not none %}<span class="small muted">exit {{ run.exit_code }}</span>{% endif %}
+      </td>
+      <td class="small nowrap">{{ run.started_at.strftime("%Y-%m-%d %H:%M") if run.started_at else "—" }}</td>
+      <td class="small nowrap">{{ run.finished_at.strftime("%Y-%m-%d %H:%M") if run.finished_at else "—" }}</td>
+      <td><a href="/runs/{{ run.id }}">open</a></td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table></div>
+{% endif %}
+{% endblock %}

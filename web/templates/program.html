@@ -1,0 +1,208 @@
+{% extends "base.html" %}
+{% block title %}{{ program.program_name }}{% endblock %}
+
+{% block content %}
+<hgroup>
+  <h1>{{ program.program_name }}</h1>
+  <p class="mono small">scopes: {{ program.scopes | join(", ") }}{% if program.ooscopes %} · out of scope: {{ program.ooscopes | join(", ") }}{% endif %}</p>
+</hgroup>
+
+{% if adhoc %}
+<article class="notice">
+  🧪 One-off recon — this domain is not a target and its data lives only here.
+  <form method="post" action="/adhoc/{{ program.program_name }}/delete"
+        onsubmit="return confirm('Delete all ad-hoc data for {{ program.program_name }}?');">
+    <button type="submit" class="outline compact danger">Delete this ad-hoc data</button>
+  </form>
+</article>
+{% endif %}
+
+<section class="counts">
+  <span><strong>{{ counts.subdomains }}</strong> subdomains</span>
+  <span><strong>{{ counts.lives }}</strong> live</span>
+  <span><strong>{{ counts.http }}</strong> http</span>
+  <span><strong>{{ counts.ports }}</strong> ports</span>
+  <span><strong>{{ counts.dns }}</strong> dns records</span>
+</section>
+
+{% if active_run %}
+<article class="notice">
+  ⏳ A run is already in progress — <a href="/runs/{{ active_run }}">view live log</a>.
+</article>
+{% endif %}
+
+<form method="post" action="/runs/start" class="pipeline"
+      data-pipeline
+      data-count-subdomains="{{ counts.subdomains }}"
+      data-count-lives="{{ counts.public_lives }}"
+      data-count-http="{{ counts.http }}"
+      {% if active_run %}data-busy="1"{% endif %}>
+  <input type="hidden" name="program_name" value="{{ program.program_name }}">
+
+  <fieldset class="stage-picker">
+    <legend>
+      Stages
+      <label class="inline-check"><input type="checkbox" data-select-all checked> select all</label>
+    </legend>
+    {% for stage in stage_order if stage != "full" %}
+    <label class="stage-item">
+      <input type="checkbox" name="stages" value="{{ stage }}" data-label="{{ stages[stage] }}" checked>
+      {{ stages[stage] }}
+    </label>
+    {% endfor %}
+  </fieldset>
+
+  <fieldset class="scope-picker">
+    <legend>
+      Scopes ({{ program.scopes | length }})
+      <label class="inline-check"><input type="checkbox" data-select-all-scopes checked> select all</label>
+    </legend>
+    {% for current_scope in program.scopes %}
+    <label class="scope-item">
+      <input type="checkbox" name="scopes" value="{{ current_scope }}" data-scope checked>
+      <span class="mono">{{ current_scope }}</span>
+    </label>
+    {% endfor %}
+  </fieldset>
+
+  <div class="runbar">
+    <button type="submit" name="run_mode" value="selected" data-requires-stage="1" {% if active_run %}disabled{% endif %}>Run selected stages</button>
+    <button type="submit" name="run_mode" value="full" data-requires-stage="0" class="secondary" {% if active_run %}disabled{% endif %}>Run full pipeline</button>
+  </div>
+
+  <div class="notice deps" data-deps hidden></div>
+</form>
+
+<nav class="tabs">
+  {% for item in tabs %}
+  <a href="{{ base_path }}?tab={{ item }}{% if q %}&q={{ q }}{% endif %}&per_page={{ per_page }}"
+     {% if item == tab %}aria-current="page"{% endif %}>
+    {{ item }}
+  </a>
+  {% endfor %}
+</nav>
+
+<form method="get" action="{{ base_path }}" class="filters">
+  <input type="hidden" name="tab" value="{{ tab }}">
+  <input type="search" name="q" value="{{ q }}" placeholder="subdomain / domain…" aria-label="Search subdomain">
+
+  {% if tab == "http" %}
+  <select name="status" aria-label="HTTP status">
+    {% for item in status_filters %}
+    <option value="{{ item }}" {% if item == status %}selected{% endif %}>
+      {% if item == "all" %}All statuses{% else %}{{ item }}{% endif %}
+    </option>
+    {% endfor %}
+  </select>
+  <input type="search" name="tech" value="{{ tech }}" placeholder="technology" aria-label="Technology">
+  <input type="search" name="title" value="{{ title }}" placeholder="page title" aria-label="Page title">
+  <label class="inline-check"><input type="checkbox" name="cdn" value="1" {% if cdn %}checked{% endif %}> CDN only</label>
+  <label class="inline-check"><input type="checkbox" name="fresh" value="1" {% if fresh %}checked{% endif %}> fresh (24h)</label>
+  {% endif %}
+
+  <select name="per_page" aria-label="Results per page">
+    {% for n in per_page_choices %}
+    <option value="{{ n }}" {% if n == per_page %}selected{% endif %}>{{ n }} / page</option>
+    {% endfor %}
+    <option value="0" {% if per_page == 0 %}selected{% endif %}>All</option>
+  </select>
+
+  <button type="submit" class="outline">Apply</button>
+  <a href="{{ base_path }}?tab={{ tab }}" class="small muted">reset</a>
+</form>
+
+<p class="small muted">
+  {{ total }} result(s){% if total %}{% set start = (page - 1) * per_page + 1 if per_page else 1 %}{% set end = page * per_page if per_page else total %} · showing {{ start }}–{{ end }}{% endif %}{% if q %} matching "{{ q }}"{% endif %}.
+</p>
+
+{% if not rows %}
+<article>{% if total %}No rows on this page.{% elif q or status != "all" or tech or title or cdn or fresh %}No results match these filters.{% else %}No data yet for this tab. Run a stage above.{% endif %}</article>
+{% else %}
+<div class="table-wrap"><table class="data">
+  {% if tab == "subdomains" %}
+  <thead><tr><th>Subdomain</th><th>Providers</th><th>Scope</th><th>Updated</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td class="mono">{{ row.subdomain }}</td>
+      <td class="small">{{ row.providers | join(", ") }}</td>
+      <td class="mono small">{{ row.scope }}</td>
+      <td class="small">{{ row.last_update.strftime("%Y-%m-%d %H:%M") if row.last_update else "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+
+  {% elif tab == "lives" %}
+  <thead><tr><th>Subdomain</th><th>IPs</th><th>Tag</th><th>Updated</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td class="mono">{{ row.subdomain }}</td>
+      <td class="mono small">{{ row.ips | join(", ") }}</td>
+      <td><span class="badge tag-{{ row.tag or 'unknown' }}">{{ row.tag or "unknown" }}</span></td>
+      <td class="small">{{ row.last_update.strftime("%Y-%m-%d %H:%M") if row.last_update else "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+
+  {% elif tab == "http" %}
+  <thead><tr><th>Subdomain</th><th>Status</th><th>Title</th><th>Tech</th><th>URL</th><th>Updated</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td class="mono">{{ row.subdomain }}</td>
+      <td class="num">{{ row.status_code }}</td>
+      <td>{{ row.title or "" }}</td>
+      <td class="small">{{ row.tech | join(", ") }}</td>
+      <td class="mono small">{{ row.url or "" }}</td>
+      <td class="small">{{ row.last_update.strftime("%Y-%m-%d %H:%M") if row.last_update else "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+
+  {% elif tab == "ports" %}
+  <thead><tr><th>Subdomain</th><th>IP</th><th class="num">Port</th><th>Protocol</th><th>Service</th><th>Updated</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td class="mono">{{ row.subdomain }}</td>
+      <td class="mono small">{{ row.ip }}</td>
+      <td class="num"><strong>{{ row.port }}</strong></td>
+      <td class="small">{{ row.protocol }}</td>
+      <td class="small">{{ row.service or "" }}</td>
+      <td class="small">{{ row.last_update.strftime("%Y-%m-%d %H:%M") if row.last_update else "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+
+  {% elif tab == "dns" %}
+  <thead><tr><th>Host</th><th>Type</th><th>Value</th><th>Source</th><th>Updated</th></tr></thead>
+  <tbody>
+    {% for row in rows %}
+    <tr>
+      <td class="mono">{{ row.subdomain }}</td>
+      <td><span class="badge">{{ row.record_type }}</span></td>
+      <td class="mono small wrap" title="{{ row.value }}">{{ row.value[:120] }}{% if row.value | length > 120 %}…{% endif %}</td>
+      <td class="small">{{ row.source }}</td>
+      <td class="small">{{ row.last_update.strftime("%Y-%m-%d %H:%M") if row.last_update else "" }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+  {% endif %}
+</table></div>
+
+{% if total_pages > 1 %}
+<nav class="pager">
+  {% if page > 1 %}
+  <a href="{{ base_path }}?{{ filters_query }}&page=1" role="button" class="outline compact">« first</a>
+  <a href="{{ base_path }}?{{ filters_query }}&page={{ page - 1 }}" role="button" class="outline compact">‹ prev</a>
+  {% endif %}
+  <span class="small muted">page {{ page }} / {{ total_pages }}</span>
+  {% if page < total_pages %}
+  <a href="{{ base_path }}?{{ filters_query }}&page={{ page + 1 }}" role="button" class="outline compact">next ›</a>
+  <a href="{{ base_path }}?{{ filters_query }}&page={{ total_pages }}" role="button" class="outline compact">last »</a>
+  {% endif %}
+</nav>
+{% endif %}
+{% endif %}
+{% endblock %}
