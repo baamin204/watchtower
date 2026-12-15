@@ -2,11 +2,11 @@
   <img src="web/static/logo.svg" width="96" alt="watchtower logo">
 </p>
 
-<h1 align="center">watchtower v2</h1>
+<h1 align="center">watchtower</h1>
 
 <p align="center">
   <b>Wide recon &amp; attack-surface monitoring</b> — subdomain enumeration, full DNS records + AXFR,
-  HTTP probing, port scanning (naabu) and nuclei, stored in MongoDB with a local web UI.<br>
+  HTTP probing, port scanning (naabu), and nuclei, stored in MongoDB with a local web UI.<br>
   <sub>Subdomains · DNS · HTTP · Ports · Nuclei · FastAPI · MongoDB · Jinja2 + HTMX + Pico.css</sub>
 </p>
 
@@ -17,81 +17,88 @@
   <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-47A248?style=flat-square">
 </p>
 
-سیستم **wide recon / مانیتورینگ سطح حمله** برای باگ‌بانتی و تست نفوذ؛ نسخه‌ی گسترش‌یافته‌ی `watch_narutow`
-با اسکن پورت (`naabu`)، رکوردهای کامل DNS + AXFR و یک Web UI لوکال روی `http://localhost:5050`.
+A **wide recon / attack-surface monitoring** system for bug bounty and penetration testing, built as an
+extended version of `watch_narutow` with port scanning (`naabu`), full DNS records + AXFR, and a local
+web UI on `http://localhost:5050`.
 
-> ساخته‌شده توسط **AM¡N** — لوگوی برج توکیو (🗼 Tokyo Tower) در نوار بالا، favicon و فوتر UI دیده می‌شود؛ تم تیره‌ی مینیمال با رنگ ثانویه‌ی قرمز-نارنجی.
-> برای تغییر نام/لینک کافی است `AUTHOR_NAME` و `AUTHOR_URL` را در `config/.env` عوض کنی.
+> Built by **AM¡N** — a Tokyo Tower (🗼) logo appears in the navbar, favicon, and UI footer, with a minimal
+> dark theme and a red-orange accent.
+> Set `AUTHOR_NAME` and `AUTHOR_URL` in `config/.env` to customize the credit.
 
 ---
 
-## ۱) نصب و راه‌اندازی
+## 1) Installation
 
-### از گیت‌هاب (یک‌مرحله‌ای)
+### From GitHub (one-step)
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/watchtower-v2.git
-cd watchtower-v2
-./install.sh          # همه‌چیز را خودش نصب می‌کند
-./run.sh              # UI را روی http://localhost:5050 بالا می‌آورد
+git clone https://github.com/baamin204/watchtower.git
+cd watchtower
+./install.sh          # installs everything
+./run.sh              # starts the UI at http://localhost:5050
 ```
 
-`install.sh` این کارها را انجام می‌دهد (قابل اجرای مجدد؛ هر بار ابزارها را هم آپدیت می‌کند):
+`install.sh` is idempotent and can be re-run safely. It will:
 
-1. Homebrew را (روی macOS، اگر نباشد) و پکیج‌های پایه را نصب می‌کند.
-2. Python 3.10+ پیدا/نصب می‌کند، `.venv` می‌سازد و `requirements.txt` را نصب می‌کند.
-3. `config/.env` را از `config/.env.example` می‌سازد و `WATCH_DIR` را به پوشه‌ی پروژه تنظیم می‌کند.
-4. MongoDB را نصب/روشن می‌کند (Homebrew روی macOS، یا `docker compose` اگر داکر باشد).
-5. ابزارهای Go را نصب/آپدیت می‌کند: `subfinder`, `dnsx`, `httpx`, `naabu`, `nuclei`, `gau`,
-   `waybackurls`, `unfurl`, `cut-cdn` (نسخه‌ی پچ‌شده) و تمپلیت‌های nuclei.
+1. Install Homebrew (on macOS, if missing) and the base packages.
+2. Locate/install Python 3.10+, create `.venv`, and install `requirements.txt`.
+3. Create `config/.env` from `config/.env.example` and set `WATCH_DIR` to the project folder.
+4. Install/start MongoDB (Homebrew on macOS or `docker compose` when Docker is available).
+5. Install/update the Go tools: `subfinder`, `dnsx`, `httpx`, `naabu`, `nuclei`, `gau`,
+   `waybackurls`, `unfurl`, `cut-cdn` (patched build), and the nuclei templates.
 
-گزینه‌ها: `./install.sh --skip-tools` (بدون آپدیت ابزارها)، `--skip-mongo`، `--help`.
+Options: `./install.sh --skip-tools`, `--skip-mongo`, `--help`.
 
-### نصب دستی (بدون اسکریپت)
+### Manual installation
 
 ```bash
-# ۱. پایتون ۳.۱۰+ و virtualenv
+# 1. Python 3.10+ and virtualenv
 python3.10 -m venv .venv && .venv/bin/pip install -r requirements.txt
 
-# ۲. کانفیگ
-cp config/.env.example config/.env     # WATCH_DIR خالی = خود پوشه‌ی پروژه
+# 2. Configuration
+cp config/.env.example config/.env     # empty WATCH_DIR = this project folder
 
-# ۳. MongoDB (یکی از دو راه)
+# 3. MongoDB (pick one)
 brew tap mongodb/brew && brew install mongodb-community && brew services start mongodb-community
-#   یا: docker compose -f database/docker-compose.yml up -d
+#   or: docker compose -f database/docker-compose.yml up -d
 
-# ۴. ابزارهای Go
+# 4. Go tools
 bash scripts/install_tools.sh
 
-# ۵. UI
+# 5. UI
 ./run.sh
 ```
 
-### ابزارها و نسخه‌ها
+### Tools and versions
 
-همه‌ی ابزارهای بیرونی با `scripts/install_tools.sh` از آخرین نسخه (`@latest`) نصب می‌شوند و
-پروژه هنگام اجرا `~/go/bin` و `.venv/bin` را ابتدای `PATH` می‌گذارد (نیازی به دست‌کاری `PATH` نیست).
+All external tools are installed at the latest version (`@latest`) via `scripts/install_tools.sh`.
+At runtime the project prepends `~/go/bin` and `.venv/bin` to `PATH`, so no manual `PATH` setup is needed.
 
-| ابزار | کار | نسخه‌ی تست‌شده |
+| Tool | Purpose | Tested version |
 |---|---|---|
-| `subfinder` | کشف ساب‌دامین passive | v2.17.0 |
-| `dnsx` | resolve + رکوردهای DNS | v1.3.1 |
-| `httpx` | پروب HTTP (status/title/tech/favicon) | v1.13.1 |
-| `naabu` | اسکن پورت | v2.8.0 |
-| `nuclei` | اسکن آسیب‌پذیری | v3.11.1 |
-| `gau` + `unfurl` | URLهای Wayback/urlscan (قابل تنظیم با `GAU_PROVIDERS`) → ساب‌دامین | v2.2.4 |
+| `subfinder` | Passive subdomain discovery | v2.17.0 |
+| `dnsx` | DNS resolution + records | v1.3.1 |
+| `httpx` | HTTP probing (status/title/tech/favicon) | v1.13.1 |
+| `naabu` | Port scanning | v2.8.0 |
+| `nuclei` | Vulnerability scanning | v3.11.1 |
+| `gau` + `unfurl` | Wayback/urlscan URLs (configurable via `GAU_PROVIDERS`) → subdomains | v2.2.4 |
 | `waybackurls` | Wayback Machine | latest |
-| `cut-cdn` | تشخیص IP پشت CDN | v1.0.31 (patched) |
-| `dig`, `curl`, `zsh` | ابزارهای سیستمی macOS | — |
+| `cut-cdn` | Detect IPs behind CDNs | v1.0.31 (patched) |
+| `dig`, `curl`, `zsh` | macOS system tools | — |
 
-> `crtsh` اول به PostgreSQL سرویس `crt.sh` وصل می‌شود و اگر شلوغ بود (`max_client_conn`) به‌صورت خودکار HTTP API را امتحان می‌کند.
-> AbuseIPDB پشت Cloudflare است و به کوکی سشن مرورگر نیاز دارد؛ `ABUSEIPDB_SESSION` یا `ABUSEIPDB_COOKIE` (مثلاً همراه `cf_clearance`) را در `config/.env` بگذار. خالی بودن آن باعث می‌شود منبع با پیام واضح رد شود، نه اینکه بی‌صدا ۰ نتیجه بدهد.
-> منابع `gau` با `GAU_PROVIDERS` (پیش‌فرض `wayback,urlscan`) و `GAU_TIMEOUT` (پیش‌فرض ۱۲ ثانیه) در `config/.env` قابل تنظیم‌اند. اگر Archive.org به IP فعلی 429 بدهد یا gau خطا بدهد، دلیل آن در لاگ Run چاپ می‌شود.
+> `crtsh` connects to the `crt.sh` PostgreSQL service first and automatically falls back to the crt.sh
+> HTTP API if Postgres is busy (`max_client_conn`).
+> AbuseIPDB sits behind Cloudflare and requires a logged-in browser session cookie. Set
+> `ABUSEIPDB_SESSION` or `ABUSEIPDB_COOKIE` (including `cf_clearance` if needed) in `config/.env`.
+> When empty, the source is skipped with a clear message instead of silently returning zero results.
+> `gau` sources are configured with `GAU_PROVIDERS` (default `wayback,urlscan`) and `GAU_TIMEOUT`
+> (default `12` seconds) in `config/.env`. If Archive.org rate-limits the current IP (HTTP 429) or gau
+> fails, the reason is printed in the run log.
 
-### aliasهای zsh (اختیاری)
+### Optional zsh aliases
 
 ```bash
-export WATCH="/PATH/TO/watchtower-v2"
+export WATCH="/PATH/TO/watchtower"
 alias watch_ui="$WATCH/.venv/bin/python $WATCH/app.py"
 alias watch_enum_all="$WATCH/.venv/bin/python $WATCH/enum/watch_enum_all.py"
 alias watch_ns_all="$WATCH/.venv/bin/python $WATCH/ns/watch_ns_all.py"
@@ -103,124 +110,130 @@ alias watch_nuclei_all="$WATCH/.venv/bin/python $WATCH/nuclei/watch_nuclei_all.p
 
 ---
 
-## ۲) نقشه‌ی پوشه‌ها (چی کجاست؟)
+## 2) Project layout (what is where)
 
 ```
-watchtower-v2/
-├── app.py                  ورودی FastAPI: API + Web UI روی 127.0.0.1:5050
-├── install.sh  🆕          نصب همه‌چیز از صفر (GitHub clone → آماده‌ی اجرا)
-├── run.sh  🆕              اجرای UI (venv + PATH ابزارها + MongoDB)
-├── watch.sh                اجرای کامل همه‌ی مرحله‌ها (برای cron)
-├── requirements.txt        وابستگی‌های پایتون (پین‌شده، Python 3.10+)
-├── scripts/  🆕
-│   ├── install_tools.sh        نصب/آپدیت ابزارهای Go (آخرین نسخه)
-│   └── install_cut_cdn.sh      نصب cut-cdn با پچ checkUpdate
+watchtower/
+├── app.py                  FastAPI entrypoint: API + Web UI on 127.0.0.1:5050
+├── install.sh              Install everything from scratch (GitHub clone → ready to run)
+├── run.sh                  Start the UI (venv + tool PATH + MongoDB check)
+├── watch.sh                Run all pipeline stages (for cron)
+├── requirements.txt        Python dependencies (pinned, Python 3.10+)
+├── scripts/
+│   ├── install_tools.sh        Install/update the Go tools (latest)
+│   └── install_cut_cdn.sh      Install cut-cdn with the checkUpdate patch
 │
-├── programs/               تعریف برنامه‌ها (JSON): program_name, scopes, ooscopes
-│   │                       (از UI هم قابل مدیریت است: /targets؛ JSONها در gitignore)
-│   ├── watch_sync_programs.py   خواندن JSONها و ذخیره در DB
+├── programs/               Program definitions (JSON): program_name, scopes, ooscopes
+│   │                       (also managed from the UI at /targets; JSON files are gitignored)
+│   ├── watch_sync_programs.py  Read JSON files and store them in MongoDB
 │   ├── toyota.json
 │   └── icollab.json
 │
-├── enum/                   مرحله ۱ — کشف ساب‌دامین
-│   ├── watch_crtsh.py          از دیتابیس گواهی crt.sh
-│   ├── watch_subfinder.py      از منابع passive
-│   ├── watch_abuseipdb.py      از abuseipdb (نیازمند کوکی سشن)
-│   ├── watch_wayback.py        از Wayback Machine
-│   ├── watch_gau.py            از GetAllUrls
-│   ├── watch_chaos.py          از دیتاست لوکال chaos/
-│   └── watch_enum_all.py       اجرای همه‌ی منابع برای همه‌ی برنامه‌ها
+├── enum/                   Stage 1 — subdomain discovery
+│   ├── watch_crtsh.py          From the crt.sh certificate database
+│   ├── watch_subfinder.py      From passive sources
+│   ├── watch_abuseipdb.py      From AbuseIPDB (requires a session cookie)
+│   ├── watch_wayback.py        From the Wayback Machine
+│   ├── watch_gau.py            From GetAllUrls
+│   ├── watch_chaos.py          From the local chaos/ dataset
+│   └── watch_enum_all.py       Run all sources for all programs
 │
-├── ns/                     مرحله ۲ — resolve و تگ‌گذاری IP
-│   ├── watch_ns.py             dnsx → IP + tag (public/cdn/private)
+├── ns/                     Stage 2 — resolve and tag IPs
+│   ├── watch_ns.py             dnsx → IPs + tag (public/cdn/private)
 │   ├── watch_ns_all.py
-│   ├── watch_ns_static_brute.py    brute-force استاتیک (shuffledns + wordlist)
-│   └── watch_ns_dynamic_brute.py   permutation با dnsgen
+│   ├── watch_ns_static_brute.py    Static brute-force (shuffledns + wordlist)
+│   └── watch_ns_dynamic_brute.py   Permutation with dnsgen
 │
-├── dns/  🆕                مرحله ۲ب — رکوردهای کامل DNS + AXFR
+├── dns/                    Stage 2b — full DNS records + AXFR
 │   ├── watch_dns_full.py       A/AAAA/CNAME/MX/TXT/NS/SOA + zone transfer
 │   └── watch_dns_full_all.py
 │
-├── http/                   مرحله ۳ — پروب HTTP
+├── http/                   Stage 3 — HTTP probing
 │   ├── watch_http.py           httpx: status, title, tech, headers, favicon
 │   └── watch_http_all.py
 │
-├── ports/  🆕              مرحله ۳ب — اسکن پورت
-│   ├── watch_ports.py          naabu روی IPهای liveهای public
+├── ports/                  Stage 3b — port scanning
+│   ├── watch_ports.py          naabu on public live IPs
 │   └── watch_ports_all.py
 │
-├── nuclei/                 مرحله ۴ — اسکن آسیب‌پذیری
+├── nuclei/                 Stage 4 — vulnerability scanning
 │   ├── watch_nuclei.py
 │   ├── watch_nuclei_all.py
-│   ├── public-config.yaml      کانفیگ/تمپلیت‌های اسکن
-│   └── private_templates/      تمپلیت‌های اختصاصی (خالی)
+│   ├── public-config.yaml      Scan config/templates
+│   └── private_templates/      Custom templates (empty)
 │
-├── tools/                  wrapper نازک ابزارهای بیرونی (هیچ منطق DB اینجا نیست)
+├── tools/                  Thin wrappers around external tools (no DB logic here)
 │   ├── subfinder.py, crtsh.py, abuseipdb.py, wayback.py, gau.py
 │   ├── dnsx.py, static_brute.py, dynamic_brute.py
 │   ├── httpx.py, nuclei.py
-│   ├── naabu.py  🆕
-│   └── dns_records.py  🆕   dnsx چند-رکوردی + dig AXFR
+│   ├── naabu.py
+│   └── dns_records.py      Multi-record dnsx + dig AXFR
 │
-├── utils/                  کمکی‌ها
-│   ├── run_command_in_zsh.py   اجرای فرمان با zsh
-│   ├── check_scope.py          چک scope (همیشه فعال)
-│   ├── get_domain_name.py      روت دامنه با tldextract
-│   ├── get_ip_tag.py           تشخیص CDN / private / public
-│   ├── send_discord_message.py هشدار Discord
+├── utils/                  Helpers
+│   ├── run_command_in_zsh.py   Run commands via zsh (with capture/pipefail helper)
+│   ├── check_scope.py          Scope check (always enforced)
+│   ├── get_domain_name.py      Root domain via tldextract
+│   ├── get_ip_tag.py           CDN / private / public classification
+│   ├── paths.py                Tool directories, PATH, and environment setup
+│   ├── send_discord_message.py Discord alerts
 │   └── current_time.py
 │
-├── database/               لایه‌ی داده (MongoDB + mongoengine)
-│   ├── db.py                   اتصال
-│   ├── docker-compose.yml      مونگو با داکر
-│   ├── models/                 Programs, Subdomains, LiveSubdomains, Http
-│   │                           + Ports 🆕, DnsRecord 🆕, Runs 🆕
-│   ├── services/               upsertها (+ هشدار Discord روی تغییر/جدید)
-│   └── selectors/              کوئری‌های آماده (برای API و UI)
+├── database/               Data layer (MongoDB + mongoengine)
+│   ├── db.py                   Connection
+│   ├── docker-compose.yml      MongoDB via Docker
+│   ├── models/                 Programs, Subdomains, LiveSubdomains, Http,
+│   │                           Ports, DnsRecord, Runs
+│   ├── services/               Upserts (+ Discord alerts on new/changed data)
+│   └── selectors/              Ready-made queries (for API and UI)
 │
-├── api/                    REST فقط-خواندنی (JSON یا PlainText)
+├── api/                    Read-only REST API (JSON or PlainText)
 │   ├── programs.py, subdomains.py, lives.py, http.py
-│   ├── ports.py  🆕, dns.py  🆕, runs.py  🆕
+│   ├── ports.py, dns.py, runs.py
 │   └── serializers.py
 │
-├── web/  🆕                Web UI (Jinja2 + HTMX + Pico.css)
-│   ├── routes.py               صفحات + اکشن‌های Run/Stop
-│   ├── targets.py  🆕          افزودن/ویرایش/حذف برنامه از UI (+ نوشتن JSON)
-│   ├── adhoc.py  🆕            ریکن تک‌دامنه‌ی موقت، جدا از تارگت‌ها
-│   ├── detail.py               خواندن ردیف‌های تب‌ها (مشترک بین program و adhoc)
-│   ├── runner.py               اجرای پس‌زمینه‌ی دستور + لاگ زنده + ثبت Runs
-│   ├── commands.py             ساخت فرمان هر مرحله از روی اسکریپت‌های موجود
+├── web/                    Web UI (Jinja2 + HTMX + Pico.css)
+│   ├── routes.py               Pages + Run/Stop actions
+│   ├── targets.py              Add/edit/delete programs from the UI (+ write JSON)
+│   ├── adhoc.py                Temporary single-domain recon, separate from targets
+│   ├── detail.py               Tab row readers (shared by program and ad-hoc views)
+│   ├── runner.py               Background process runner + live log + Runs records
+│   ├── commands.py             Build each stage command from the existing scripts
 │   ├── templates/              base, index, targets, adhoc, program, runs, run_detail, changes, _log
-│   └── static/                 style.css + logo.svg / favicon.svg (برند)
+│   └── static/                 style.css + logo.svg / favicon.svg (branding)
 │
-├── chaos/                  دیتاست آماده‌ی ساب‌دامین (چند هزار فایل txt — در gitignore، اختیاری)
-├── config/                 config.py + .env (کلیدها/وب‌هوک/DB/نام سازنده) + .env.example
-├── .venv/                  virtualenv ساخته‌شده توسط install.sh (در gitignore)
-└── data/runs/              لاگ اجراهای UI (خودکار ساخته می‌شود، در gitignore)
+├── chaos/                  Prebuilt subdomain dataset (thousands of txt files — gitignored, optional)
+├── config/                 config.py + .env (keys/webhook/DB/author) + .env.example
+├── .venv/                  Virtualenv created by install.sh (gitignored)
+└── data/runs/              UI run logs (created automatically, gitignored)
 ```
 
 ---
 
-## ۳) پایپ‌لاین (ترتیب اجرا)
+## 3) Pipeline (execution order)
 
 ```
 programs  →  enum  →  ns  →  dns  →  http  →  ports  →  nuclei
    ↑          ↑       ↑      ↑        ↑        ↑         ↑
- JSONها    کشف ساب  resolve  رکورد   پروب     پورت     آسیب‌پذیری
+ JSON      subdomain resolve records  probe    ports    vulns
 ```
 
-- `ns` همیشه **خودِ دامنه (apex)** را هم resolve می‌کند، نه فقط ساب‌دامین‌ها؛ برای ریکن تک‌سایت و ad-hoc همین host اصلی مهم‌ترین است.
-- `http` روی هر دو دسته‌ی `public` و `cdn` پروب می‌زند (سایت‌های پشت Cloudflare هم title/tech/status واقعی را برمی‌گردانند).
-- `ports` فقط روی IPهای `public` اسکن می‌کند (IPهای CDN متعلق به پرووایدر هستند).
-- تگ‌گذاری CDN با `cut-cdn` انجام می‌شود؛ اگر این باینری به هر دلیلی fail کند، `get_ip_tag` به‌جای کرش‌کردن کل مرحله، برمی‌گردد به تگ `public`/`private`.
+- `ns` always resolves the **apex domain** as well, not just subdomains; this matters most for
+  single-site and ad-hoc recon.
+- `http` probes both `public` and `cdn` live hosts, so sites behind Cloudflare still return their real
+  title/tech/status.
+- `ports` scans only `public` IPs (CDN IPs belong to the provider).
+- CDN tagging is done with `cut-cdn`. If that binary fails for any reason, `get_ip_tag` falls back to
+  `public`/`private` instead of crashing the whole stage.
 
-> نکته: نسخه‌ی v1.0.31 از `cut-cdn` در چک آپدیت خودش panic می‌کند (وقتی صفحه‌ی GitHub در دسترس نیست). در این سیستم یک build پچ‌شده نصب شده است. اگر روزی `go install github.com/ImAyrix/cut-cdn@latest` را دوباره زدی و باینری خراب شد، مراحل بالا خودشان fallback می‌کنند و متوقف نمی‌شوند.
+> Note: `cut-cdn` v1.0.31 panics in its own update check when the GitHub page is unreachable. This
+> setup installs a patched build. If you later run `go install github.com/ImAyrix/cut-cdn@latest` and
+> the binary breaks, the stages above fall back gracefully and do not stop.
 
-اجرای کامل از ترمینال (بدون وابستگی به aliasهای zsh):
+Run the full pipeline from a terminal (no zsh aliases required):
 
 ```bash
 ./watch.sh
-# یا مرحله‌به‌مرحله:
+# or stage by stage:
 .venv/bin/python programs/watch_sync_programs.py
 .venv/bin/python enum/watch_enum_all.py
 .venv/bin/python ns/watch_ns_all.py
@@ -230,7 +243,7 @@ programs  →  enum  →  ns  →  dns  →  http  →  ports  →  nuclei
 .venv/bin/python nuclei/watch_nuclei_all.py
 ```
 
-هر مرحله نسخه‌ی تک‌دامنه هم دارد:
+Each stage also has a single-domain entrypoint:
 
 ```bash
 .venv/bin/python enum/watch_crtsh.py example.com
@@ -241,52 +254,72 @@ programs  →  enum  →  ns  →  dns  →  http  →  ports  →  nuclei
 .venv/bin/python nuclei/watch_nuclei.py example.com
 ```
 
-اجرای دوره‌ای با cron:
+Scheduled runs with cron:
 
 ```cron
-0 3 * * * /PATH/TO/watchtower-v2/watch.sh >> /tmp/watchtower.log 2>&1
+0 3 * * * /PATH/TO/watchtower/watch.sh >> /tmp/watchtower.log 2>&1
 ```
 
-> `watch.sh` خودش `PATH` شامل `.venv/bin` و `~/go/bin` و `/opt/homebrew/bin` را تنظیم می‌کند.
+> `watch.sh` sets `PATH` to include `.venv/bin`, `~/go/bin`, and `/opt/homebrew/bin` itself.
 
 ---
 
-## ۴) Web UI
+## 4) Web UI
 
-`./run.sh` (یا `.venv/bin/python app.py`) → `http://localhost:5050`
+`./run.sh` (or `.venv/bin/python app.py`) → `http://localhost:5050`
 
-| صفحه | کار |
+| Page | Purpose |
 |---|---|
-| `/` | داشبورد برنامه‌ها + شمارنده‌ها + دکمه‌ی Run (مرحله یا کل پایپ‌لاین) + دکمه‌ی **↻ Update tools** |
-| `/targets` 🆕 | افزودن / ویرایش / حذف برنامه‌ها از داخل UI (هم‌زمان در MongoDB و `programs/*.json`) |
-| `/adhoc` 🆕 | ریکن تک‌دامنه‌ی موقت، جدا از تارگت‌ها؛ نتایج در `/adhoc/<domain>` و با یک کلیک پاک می‌شود |
-| `/program/<name>` | تب‌های Subdomains / Lives / HTTP / Ports / DNS + جستجو |
-| `/runs` | تاریخچه‌ی اجراها، وضعیت، exit code |
-| `/runs/<id>` | لاگ زنده (هر ۲ ثانیه refresh با HTMX) + دکمه‌ی Stop |
-| `/changes` | هر چیزی که در ۲۴ ساعت گذشته کشف شده (پورت/سرویس/هاست/ساب‌دامین) |
-| `/docs` | مستندات تعاملی API |
+| `/` | Program dashboard + counts + Run button (selected stages or full pipeline) + **↻ Update tools** button |
+| `/targets` | Add / edit / delete programs from the UI (synced with both MongoDB and `programs/*.json`) |
+| `/adhoc` | Temporary single-domain recon, separate from targets; results at `/adhoc/<domain>`, deletable in one click |
+| `/program/<name>` | Tabs: Subdomains / Lives / HTTP / Ports / DNS + search |
+| `/runs` | Run history, status, exit code |
+| `/runs/<id>` | Live log (refresh every 2s with HTMX) + Stop button |
+| `/changes` | Everything discovered in the last 24 hours (ports/services/hosts/subdomains) |
+| `/docs` | Interactive API documentation |
 
-نکته‌ها:
+Notes:
 
-- **انتخاب مرحله‌ها با چک‌باکس**: قبل از Run، هر مرحله را جدا تیک بزن (یا Select all). مرحله‌ها همیشه به ترتیب پایپ‌لاین اجرا می‌شوند، نه ترتیب تیک زدن. اگر مرحله‌ای به داده‌ی مرحله‌ی قبل نیاز داشته باشد و آن داده موجود نباشد (و مرحله‌ی سازنده هم تیک نخورده باشد)، یک **هشدار وابستگی** زیر فرم نمایش داده می‌شود: `http` و `ports` به liveهای public نیاز دارند (خروجی `ns`) و `nuclei` به نتایج `http`.
-- **انتخاب اسکوپ‌ها با چک‌باکس**: در صفحه‌ی هر برنامه، زیر مرحله‌ها لیست اسکوپ‌ها (دامنه‌های in-scope) با چک‌باکس و Select all می‌آید؛ می‌توانی فقط «این، این، این» را تیک بزنی. همان انتخاب برای دو دکمه‌ی **Run selected stages** و **Run full pipeline** اعمال می‌شود. روی داشبورد هم هر ردیف چیپ‌های اسکوپ (همیشه visible) دارد و دکمه‌ی **Run full** همان ردیف فقط اسکوپ‌های تیک‌خورده را اجرا می‌کند. اگر هیچ اسکوپی تیک نخورده باشد، دکمه‌ها غیرفعال می‌شوند و هشدار «Select at least one scope» نمایش داده می‌شود. اسکوپ‌ها هنگام ثبت Run اعتبارسنجی می‌شوند؛ اسکوپ ناشناخته `400` می‌گیرد. در لیست Runs، اسکوپ‌های انتخاب‌شده در ستون Scope ذخیره و نمایش داده می‌شوند (انتخاب همه = خالی/همه).
-- **فیلترهای تب HTTP** (فقط روی نمایش، بدون اسکن مجدد): وضعیت (`200` / `2xx` / `3xx` / `4xx` / `5xx` / All)، Technology، Page title، فقط CDN، فقط نتایج ۲۴ ساعت اخیر، و جست‌وجوی دامنه/ساب‌دامین.
-- **صفحه‌بندی**: ۵۰ / ۱۰۰ / ۲۰۰ / ۴۰۰ / All برای هر تب؛ فیلترها در لینک‌های صفحه‌ی بعد/قبل حفظ می‌شوند.
-- **مدیریت تارگت‌ها از `/targets`**: برنامه را با نام + اسکوپ‌ها (هر خط یکی) اضافه/ویرایش/حذف کن. لازم نیست دستی JSON بسازی یا Sync بزنی — هر تغییر هم‌زمان در MongoDB و `programs/<name>.json` نوشته می‌شود (JSON برای CLI و پشتیبان می‌ماند). موقع حذف، با تیک «delete data» داده‌های جمع‌آوری‌شده هم پاک می‌شوند.
-- **Ad-hoc**: در `/adhoc` یک دامنه‌ی تکی + مرحله بده؛ بدون این‌که در تارگت‌ها/داشبورد ثبت شود، همان پایپ‌لاین (enum کامل شامل crtsh/subfinder/abuseipdb/wayback/gau/chaos → ns → dns → http → ports → nuclei) روی آن اجرا می‌شود و نتایج فقط در `/adhoc/<domain>` دیده می‌شود. دامنه‌ای که اسکوپ یکی از تارگت‌هاست رد می‌شود (از صفحه‌ی خود تارگت اجرا کن). دکمه‌ی Delete همه‌ی داده‌های آن دامنه را پاک می‌کند.
-- **دکمه‌ی `↻ Update tools`** بالای داشبورد: `scripts/install_tools.sh` را در پس‌زمینه اجرا می‌کند و همه‌ی ابزارهای Go (`subfinder`, `dnsx`, `httpx`, `naabu`, `nuclei`, `gau`, `waybackurls`, `unfurl`, `cut-cdn` پچ‌شده) را به آخرین نسخه آپدیت می‌کند؛ لاگ زنده در `/runs/<id>` با مرحله‌ی «Update recon tools» دیده می‌شود. هنگام اجرای یک run دیگر دکمه غیرفعال است.
-- اجراها **پس‌زمینه** هستند؛ همان اسکریپت‌های CLI با پایتون پروژه (`.venv/bin/python`) صدا زده می‌شوند.
-- همزمان فقط **یک run** اجرا می‌شود (جلوگیری از فشار روی منابع و rate-limit).
-- لاگ هر اجرا در `data/runs/` ذخیره می‌شود.
-- هر اجرا در کالکشن `Runs` ثبت می‌شود (stage، command، status، exit_code، زمان‌ها).
-- اگر سرور وسط یک اجرا ری‌استارت شود، آن اجرا در استارت‌آپ `failed` علامت می‌خورد.
+- **Stage selection with checkboxes**: tick each stage before running (or Select all). Stages always
+  execute in pipeline order, not checkbox order. If a stage needs data from an earlier stage that is
+  missing and the producing stage is not selected, a **dependency warning** appears under the form:
+  `http` and `ports` need public live hosts (from `ns`), and `nuclei` needs `http` results.
+- **Scope selection with checkboxes**: on each program page, the in-scope domains are listed with
+  checkboxes and Select all. The selection applies to both **Run selected stages** and **Run full
+  pipeline**. The dashboard also shows scope chips on every row (always visible), and **Run full** uses
+  only the selected scopes. If no scope is selected, the buttons are disabled and a `Select at least one
+  scope` warning is shown. Scopes are validated when a run is created; an unknown scope returns `400`.
+  Selected scopes are stored and displayed in the Runs list (all scopes = empty/all).
+- **HTTP tab filters** (display only, no rescanning): status (`200` / `2xx` / `3xx` / `4xx` / `5xx` / All),
+  technology, page title, CDN-only, last 24 hours, and domain/subdomain search.
+- **Pagination**: 50 / 100 / 200 / 400 / All per tab; filters are preserved in next/previous links.
+- **Target management from `/targets`**: add/edit/delete programs with a name + scopes (one per line).
+  No need to hand-write JSON or run sync manually — every change is written to both MongoDB and
+  `programs/<name>.json` (JSON remains for CLI use and backups). Deleting with "delete data" checked
+  also removes collected data.
+- **Ad-hoc**: submit a single domain + stages at `/adhoc`; the same pipeline (full enum including
+  crtsh/subfinder/abuseipdb/wayback/gau/chaos → ns → dns → http → ports → nuclei) runs without
+  registering the domain in targets/dashboard, and results appear only at `/adhoc/<domain>`. A domain
+  that is in scope of an existing target is rejected (run it from that target's page). The Delete button
+  removes all data for that domain.
+- **`↻ Update tools` button** on the dashboard runs `scripts/install_tools.sh` in the background and
+  updates all Go tools (`subfinder`, `dnsx`, `httpx`, `naabu`, `nuclei`, `gau`, `waybackurls`, `unfurl`,
+  patched `cut-cdn`) to the latest version. The live log appears at `/runs/<id>` as the
+  "Update recon tools" stage. The button is disabled while another run is active.
+- Runs execute in the **background** using the project's Python (`.venv/bin/python`) and the same CLI
+  scripts.
+- Only **one run** executes at a time (avoids resource pressure and rate limits).
+- Each run's log is stored under `data/runs/`.
+- Every run is recorded in the `Runs` collection (stage, command, status, exit_code, timestamps).
+- If the server restarts mid-run, that run is marked `failed` at startup.
 
 ---
 
-## ۵) API
+## 5) API
 
-همه‌ی روت‌ها فقط-خواندنی هستند. با `?json=true` خروجی JSON و در غیر این صورت PlainText
-(خط‌به‌خط، مناسب pipe کردن به ابزارهای دیگر).
+All routes are read-only. Add `?json=true` for JSON output; otherwise the response is PlainText
+(line-by-line, convenient for piping into other tools).
 
 ```
 GET /api/programs/all
@@ -294,12 +327,12 @@ GET /api/subdomains/all | /domain/{d} | /program/{p}
 GET /api/lives/all | /fresh | /good | /provider/{p}
 GET /api/live/subdomain/{s}
 GET /api/http/all | /fresh | /provider/{p}
-GET /api/ports/all | /fresh | /domain/{d} | /program/{p}      🆕
-GET /api/dns/all | /fresh | /domain/{d} | /program/{p} | /subdomain/{s}   🆕
-GET /api/runs/all?limit=100 | /api/runs/{id}                  🆕
+GET /api/ports/all | /fresh | /domain/{d} | /program/{p}
+GET /api/dns/all | /fresh | /domain/{d} | /program/{p} | /subdomain/{s}
+GET /api/runs/all?limit=100 | /api/runs/{id}
 ```
 
-مثال:
+Examples:
 
 ```bash
 curl -s 'http://127.0.0.1:5050/api/ports/program/toyota?json=true' | python3 -m json.tool
@@ -308,66 +341,66 @@ curl -s 'http://127.0.0.1:5050/api/subdomains/program/toyota' | httpx -silent
 
 ---
 
-## ۶) داده‌ها (MongoDB)
+## 6) Data (MongoDB)
 
-| Collection | کلید یکتا | محتوا |
+| Collection | Unique key | Contents |
 |---|---|---|
-| `programs` | `program_name` | scopes / ooscopes / config (`config.adhoc=true` یعنی دامنه‌ی موقت ad-hoc، نه تارگت) |
-| `subdomains` | program + subdomain | providers (منبع کشف) |
-| `live_subdomains` | program + subdomain | IPها + tag (public/cdn/private) |
+| `programs` | `program_name` | scopes / ooscopes / config (`config.adhoc=true` marks a temporary ad-hoc domain, not a target) |
+| `subdomains` | program + subdomain | providers (discovery sources) |
+| `live_subdomains` | program + subdomain | IPs + tag (public/cdn/private) |
 | `http` | program + subdomain | status, title, tech, headers, favicon, url |
-| `ports` 🆕 | program + subdomain + ip + port + protocol | پورت باز |
-| `dns_records` 🆕 | بدون unique (value ممکن است بزرگ باشد) | type, value, source (dnsx/axfr) |
-| `runs` 🆕 | — | stage, command, status, exit_code, log_path |
+| `ports` | program + subdomain + ip + port + protocol | Open ports |
+| `dns_records` | no unique index (values can be large) | type, value, source (dnsx/axfr) |
+| `runs` | — | stage, command, status, exit_code, log_path |
 
-هشدارهای Discord:
+Discord alerts:
 
-- ساب‌دامین جدید / live جدید / سرویس HTTP جدید
-- تغییر title، status code یا favicon
-- **پورت باز جدید** 🆕
-- خروجی Nuclei
-
----
-
-## ۷) Scope
-
-- scope همیشه فعال است؛ فلگ خاموش‌کردن وجود ندارد.
-- منطق در `utils/check_scope.py` است و در `upsert_subdomain` اعمال می‌شود.
-- اسکن پورت فقط روی liveهای `public` اجرا می‌شود؛ IPهای CDN و private (که مال provider هستند)
-  اسکن نمی‌شوند — هم برای کاهش نویز، هم برای رعایت محدوده‌ی برنامه.
-- رکوردهای AXFR قبل از ذخیره با `is_in_scope` فیلتر می‌شوند.
+- New subdomain / new live host / new HTTP service
+- Title, status code, or favicon changes
+- **New open port**
+- Nuclei output
 
 ---
 
-## ۸) عیب‌یابی
+## 7) Scope
 
-| مشکل | راه‌حل |
+- Scope checking is always enabled; there is no flag to disable it.
+- The logic lives in `utils/check_scope.py` and is enforced in `upsert_subdomain`.
+- Port scanning runs only against `public` live hosts; CDN and private IPs (owned by providers) are
+  never scanned — both to reduce noise and to respect program scope.
+- AXFR records are filtered with `is_in_scope` before being stored.
+
+---
+
+## 8) Troubleshooting
+
+| Symptom | Fix |
 |---|---|
-| `Connection refused` در UI | MongoDB بالا نیست → `mongod --config /opt/homebrew/etc/mongod.conf --fork` |
-| داکر مونگو بالا نمی‌آید | اگر `mongod` لوکال روی 27017 است، پورت اشغال است؛ یکی از این دو را انتخاب کن (لوکال یا `docker compose up -d`) |
-| `naabu: command not found` | `bash scripts/install_tools.sh` (یا `./install.sh`) — پروژه خودش `~/go/bin` را به PATH اضافه می‌کند |
-| `tldextract` / `requests` نبود | `.venv/bin/pip install -r requirements.txt` یا `./install.sh` |
-| نصب از صفر خراب شد | `./install.sh` را دوباره اجرا کن؛ خروجی‌اش می‌گوید کدام مرحله گیر کرده |
-| نسخه‌ی ابزارها قدیمی است | `./install.sh` (یا `bash scripts/install_tools.sh`) همه را به آخرین نسخه آپدیت می‌کند |
-| پورت 5050 اشغال است | `lsof -i :5050` → پروسه‌ی قدیمی را ببند، یا پورت را در `app.py` عوض کن |
-| AXFR همیشه refused | طبیعی است؛ اکثر سرورها zone transfer را می‌بندند. تستش هزینه‌ای ندارد |
-| `crtsh` کند/خطا | اتصال مستقیم PostgreSQL به crt.sh است؛ ناپایدار بودن سرویس بیرونی است |
-| هشدار Discord نمی‌آید | `WEBHOOK_URL` را در `config/.env` چک کن |
+| `Connection refused` in the UI | MongoDB is not running → `mongod --config /opt/homebrew/etc/mongod.conf --fork` |
+| Docker MongoDB will not start | A local `mongod` already uses port 27017; pick one (local or `docker compose up -d`) |
+| `naabu: command not found` | `bash scripts/install_tools.sh` (or `./install.sh`) — the project adds `~/go/bin` to PATH automatically |
+| `tldextract` / `requests` missing | `.venv/bin/pip install -r requirements.txt` or `./install.sh` |
+| Fresh install failed | Re-run `./install.sh`; its output shows which step failed |
+| Tools are outdated | `./install.sh` (or `bash scripts/install_tools.sh`) updates everything to the latest version |
+| Port 5050 is in use | `lsof -i :5050` → stop the old process, or change the port in `app.py` |
+| AXFR always refused | Expected; most servers disable zone transfers. Checking it is harmless |
+| `crtsh` slow or failing | It connects directly to crt.sh PostgreSQL; instability comes from the external service |
+| No Discord alerts | Check `WEBHOOK_URL` in `config/.env` |
 
 ---
 
-## ۹) حریم خصوصی
+## 9) Privacy
 
-- `config/.env` شامل `WEBHOOK_URL` و اطلاعات DB است — کامیت/به‌اشتراک نگذار.
-- نتایج اسکن داده‌ی حساس است؛ مخزن یا بکاپ را خصوصی نگه دار.
-- `data/runs/` لاگ اجراها را نگه می‌دارد؛ در بکاپ‌ها لحاظ کن یا پاک کن.
+- `config/.env` holds `WEBHOOK_URL`, DB settings, and optional session cookies — never commit or share it.
+- Scan results are sensitive data; keep the repository and backups private.
+- `data/runs/` stores run logs; include it in backups or clean it up as needed.
 
 ---
 
-## سازنده / Credit
+## Credits
 
-- ساخته‌شده توسط **AM¡N**
-- لوگوی ترکیبی «AM¡N × watch» و تگ «Built by AM¡N» در UI (نوار بالا، favicon، فوتر، مستندات API `/docs`).
-  برای تغییر: `AUTHOR_NAME` و `AUTHOR_URL` را در `config/.env` ست کن.
-- برای انتشار روی گیت‌هاب: `config/.env`، `data/`، `chaos/` و `programs/*.json` در `.gitignore` هستند
-  تا کلیدها، لاگ‌ها و تارگت‌های شخصی کامیت نشوند.
+- Built by **AM¡N**
+- The AM¡N brand and the `Built by AM¡N` tag appear in the UI (navbar, footer, and `/docs`).
+  To customize: set `AUTHOR_NAME` and `AUTHOR_URL` in `config/.env`.
+- For GitHub publishing: `config/.env`, `data/`, `chaos/`, and `programs/*.json` are in `.gitignore`
+  so keys, logs, and personal targets are never committed.
