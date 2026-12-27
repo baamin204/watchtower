@@ -55,7 +55,7 @@ def _crtsh_postgres(domain):
     try:
         connection.autocommit = True
         cursor = connection.cursor()
-        cursor.execute(query, (domain,))
+        cursor.execute(query, ("%." + domain,))
         rows = cursor.fetchall()
         return _extract_names(domain, [row[0] for row in rows])
     finally:

@@ -1,11 +1,14 @@
 from database.models import Programs, Subdomains
-from utils import get_domain_name, current_time, is_in_scope
+from utils import current_time, get_matching_scope
 from datetime import datetime
 
 def upsert_subdomain(program_name, subdomain_name, provider):
     program = Programs.objects(program_name=program_name).first()
 
-    if not is_in_scope(subdomain_name, program.scopes, program.ooscopes):
+    matched_scope = get_matching_scope(
+        subdomain_name, program.scopes, program.ooscopes
+    )
+    if matched_scope is None:
         print(f"[{current_time()}] subdomain is not in scope: {subdomain_name}")
         return True
 
@@ -21,7 +24,7 @@ def upsert_subdomain(program_name, subdomain_name, provider):
         new_subdomain = Subdomains(
             program_name=program_name,
             subdomain=subdomain_name,
-            scope=get_domain_name(subdomain_name),
+            scope=matched_scope,
             providers=[provider],
             created_date=datetime.now(),
             last_update=datetime.now()
