@@ -108,6 +108,31 @@ alias watch_ports_all="$WATCH/.venv/bin/python $WATCH/ports/watch_ports_all.py"
 alias watch_nuclei_all="$WATCH/.venv/bin/python $WATCH/nuclei/watch_nuclei_all.py"
 ```
 
+### Start / stop with `wt`
+
+`scripts/wt` is a small controller for the UI and MongoDB. Install it once; afterwards the
+`wt` command works from any directory:
+
+```bash
+./scripts/wt install     # symlink → ~/.local/bin/wt
+wt                       # interactive menu
+```
+
+| Command | What it does |
+|---|---|
+| `wt` | Menu: start/stop/restart app, start/stop/restart mongo, open dashboard |
+| `wt status` | App 🟢/🔴, MongoDB 🟢/🔴, and any run in progress |
+| `wt start` / `wt up` | Start MongoDB if needed, then the UI; waits until `:5050` answers |
+| `wt stop` / `wt down` | SIGTERM the UI (asks first when a run is active) |
+| `wt restart` | Restart the UI |
+| `wt db up\|down\|restart\|status` | MongoDB only (asks before stopping: it is shared with other projects) |
+| `wt all restart` | MongoDB and the UI |
+| `wt logs [n]` | Tail `data/app.log` |
+| `wt open` | Open `http://127.0.0.1:5050` |
+
+`WT_PORT`, `WT_DB_PORT` and `WT_ASSUME_YES=1` (skip confirmations) are read from the
+environment. Stopping the app kills a run in progress; the next start marks it as failed.
+
 ---
 
 ## 2) Project layout (what is where)
@@ -120,6 +145,7 @@ watchtower/
 ├── watch.sh                Run all pipeline stages (for cron)
 ├── requirements.txt        Python dependencies (pinned, Python 3.10+)
 ├── scripts/
+│   ├── wt                      Start/stop the UI + MongoDB (install as `wt`)
 │   ├── install_tools.sh        Install/update the Go tools (latest)
 │   └── install_cut_cdn.sh      Install cut-cdn with the checkUpdate patch
 │

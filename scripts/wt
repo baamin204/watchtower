@@ -1,0 +1,406 @@
+#!/usr/bin/env bash
+# watchtower v2 controller — start/stop the web UI and MongoDB from one command.
+#
+#   wt                 interactive menu
+#   wt status          show app + db + active run
+#   wt start | up      start MongoDB (if needed) then the web UI
+#   wt stop  | down    stop the web UI (asks first if a run is active)
+#   wt restart         restart the web UI
+#   wt db up|down|restart|status
+#   wt all restart     restart MongoDB and the web UI
+#   wt logs [n]        tail the server log (default 40 lines)
+#   wt open            open the dashboard in the browser
+#   wt install         symlink this script to ~/.local/bin/wt
+set -u
+
+# Make sure the usual Homebrew / Go / local bin locations are reachable even
+# from a minimal (non-login) shell.
+PATH="$PATH:/opt/homebrew/bin:/usr/local/bin:$HOME/.local/bin:$HOME/go/bin"
+export PATH
+
+SOURCE="${BASH_SOURCE[0]}"
+while [ -L "$SOURCE" ]; do
+  DIR="$(cd -P "$(dirname "$SOURCE")" && pwd)"
+  SOURCE="$(readlink "$SOURCE")"
+  case "$SOURCE" in /*) ;; *) SOURCE="$DIR/$SOURCE" ;; esac
+done
+ROOT="$(cd -P "$(dirname "$SOURCE")/.." && pwd)"
+
+APP_PORT="${WT_PORT:-5050}"
+DB_PORT="${WT_DB_PORT:-27017}"
+APP_URL="http://127.0.0.1:${APP_PORT}"
+APP_LOG="$ROOT/data/app.log"
+DB_SERVICE="${WT_DB_SERVICE:-mongodb-community}"
+DB_CONF="${WT_DB_CONF:-/opt/homebrew/etc/mongod.conf}"
+
+if [ -x "$ROOT/.venv/bin/python" ]; then
+  PY="$ROOT/.venv/bin/python"
+else
+  PY="$(command -v python3 || true)"
+fi
+
+if [ -t 1 ]; then
+  B=$'\033[1m'; DIM=$'\033[2m'; RED=$'\033[31m'; GREEN=$'\033[32m'
+  YELLOW=$'\033[33m'; CYAN=$'\033[36m'; RESET=$'\033[0m'
+else
+  B=''; DIM=''; RED=''; GREEN=''; YELLOW=''; CYAN=''; RESET=''
+fi
+
+say()  { printf '%s\n' "$*"; }
+ok()   { printf '%s✔%s %s\n' "$GREEN" "$RESET" "$*"; }
+warn() { printf '%s!%s %s\n' "$YELLOW" "$RESET" "$*"; }
+err()  { printf '%s✘%s %s\n' "$RED" "$RESET" "$*"; }
+dim()  { printf '%s%s%s\n' "$DIM" "$*" "$RESET"; }
+
+# --- probes ---------------------------------------------------------------
+
+app_pid() {
+  pgrep -f "$ROOT/app.py" 2>/dev/null | head -1
+}
+
+port_open() {
+  local port="$1"
+  nc -z -G 1 127.0.0.1 "$port" >/dev/null 2>&1 && return 0
+  [ -n "$PY" ] && "$PY" - "$port" <<'PY' >/dev/null 2>&1
+import socket, sys
+s = socket.socket(); s.settimeout(1)
+s.connect(("127.0.0.1", int(sys.argv[1])))
+PY
+}
+
+app_http_ok() {
+  local code
+  code="$(curl -s -m 2 -o /dev/null -w '%{http_code}' "$APP_URL/" 2>/dev/null)"
+  [ "$code" = "200" ]
+}
+
+db_service_state() {
+  command -v brew >/dev/null 2>&1 || { echo "unknown"; return; }
+  brew services list 2>/dev/null |
+    awk -v s="$DB_SERVICE" '$1 == s { print $2; found = 1 } END { if (!found) print "unknown" }'
+}
+
+active_run() {
+  # "stage|program|scope" for the first running run, empty when idle.
+  app_http_ok || return 0
+  curl -s -m 3 "$APP_URL/api/runs/all?limit=10" 2>/dev/null |
+    "$PY" -c '
+import json, sys
+try:
+    runs = json.load(sys.stdin)
+except Exception:
+    sys.exit(0)
+for run in runs:
+    if run.get("status") in ("queued", "running"):
+        print("|".join([run.get("stage") or "?", run.get("program_name") or "all",
+                        run.get("scope") or "all"]))
+        break
+' 2>/dev/null
+}
+
+# --- actions --------------------------------------------------------------
+
+wait_for_app() {
+  local tries="${1:-25}" i=0
+  while [ "$i" -lt "$tries" ]; do
+    if app_http_ok; then return 0; fi
+    sleep 1
+    i=$((i + 1))
+    printf '.'
+  done
+  return 1
+}
+
+start_db() {
+  if port_open "$DB_PORT"; then
+    ok "MongoDB already listening on ${DB_PORT}"
+    return 0
+  fi
+
+  # 1) Try the Homebrew service (auto-starts at login). Newer Homebrew releases
+  #    may refuse taps that are not marked trusted; that is non-fatal and we
+  #    fall through to launching mongod directly below.
+  if command -v brew >/dev/null 2>&1 && brew list "$DB_SERVICE" >/dev/null 2>&1; then
+    say "starting ${DB_SERVICE} via brew services…"
+    brew services start "$DB_SERVICE" >/dev/null 2>&1 || true
+    local i=0
+    while [ "$i" -lt 8 ]; do
+      port_open "$DB_PORT" && { ok "MongoDB up on ${DB_PORT} (brew service)"; return 0; }
+      sleep 1
+      i=$((i + 1))
+    done
+    warn "brew service did not start (untrusted tap or launchd issue); starting mongod directly…"
+  fi
+
+  # 2) Direct fallback: fork mongod with the local config.
+  if command -v mongod >/dev/null 2>&1; then
+    say "starting mongod…"
+    if [ ! -f "$DB_CONF" ]; then
+      # Homebrew Intel prefix on some machines.
+      if [ -f /usr/local/etc/mongod.conf ]; then
+        DB_CONF=/usr/local/etc/mongod.conf
+      fi
+    fi
+    local out
+    out="$(mongod --config "$DB_CONF" --fork 2>&1)" || true
+    [ -t 1 ] && printf '%s\n' "$out" | tail -n 3
+    local i=0
+    while [ "$i" -lt 15 ]; do
+      port_open "$DB_PORT" && { ok "MongoDB up on ${DB_PORT}"; return 0; }
+      sleep 1
+      i=$((i + 1))
+    done
+    err "MongoDB did not come up on ${DB_PORT}"
+    [ -n "$out" ] && printf '%s\n' "$out" | tail -n 5 | sed 's/^/  /'
+    return 1
+  fi
+
+  err "no way to start MongoDB (brew service '$DB_SERVICE' / mongod not found)"
+  return 1
+}
+
+stop_db() {
+  if ! port_open "$DB_PORT"; then
+    ok "MongoDB already stopped"
+    return 0
+  fi
+
+  if [ -t 0 ] && [ "${WT_ASSUME_YES:-0}" != "1" ]; then
+    printf '%s' "MongoDB is shared with other projects on this machine. Stop it? [y/N] "
+    local answer; read -r answer
+    case "$answer" in y|Y|yes|YES) ;; *) warn "cancelled"; return 1 ;; esac
+  fi
+
+  # Prefer the brew service, but always fall back to signalling the mongod
+  # listening on the port (e.g. one started directly with --fork).
+  if command -v brew >/dev/null 2>&1 && brew list "$DB_SERVICE" >/dev/null 2>&1; then
+    brew services stop "$DB_SERVICE" >/dev/null 2>&1 || true
+  fi
+  local pid
+  pid="$(lsof -nP -iTCP:"$DB_PORT" -sTCP:LISTEN -t 2>/dev/null | head -1)"
+  if [ -n "$pid" ]; then
+    say "sending SIGTERM to mongod (pid ${pid})…"
+    kill -TERM "$pid" 2>/dev/null || true
+  fi
+
+  local i=0
+  while [ "$i" -lt 15 ]; do
+    port_open "$DB_PORT" || { ok "MongoDB stopped"; return 0; }
+    sleep 1
+    i=$((i + 1))
+  done
+
+  err "MongoDB still listening on ${DB_PORT}"
+  return 1
+}
+
+start_app() {
+  if app_http_ok; then
+    ok "watchtower already running → ${APP_URL} (pid $(app_pid))"
+    return 0
+  fi
+
+  port_open "$DB_PORT" || start_db || return 1
+
+  mkdir -p "$ROOT/data"
+  say "starting watchtower… (log: ${APP_LOG#"$ROOT"/})"
+  (
+    cd "$ROOT" || exit 1
+    nohup ./run.sh >>"$APP_LOG" 2>&1 &
+  )
+
+  printf '%s' "waiting for the UI "
+  if wait_for_app 30; then
+    printf '\n'
+    ok "watchtower up → ${APP_URL} (pid $(app_pid))"
+    return 0
+  fi
+  printf '\n'
+  err "watchtower did not answer on ${APP_URL} — last lines of the log:"
+  tail -n 15 "$APP_LOG" 2>/dev/null | sed 's/^/  /'
+  return 1
+}
+
+stop_app() {
+  local pid; pid="$(app_pid)"
+  if [ -z "$pid" ]; then
+    ok "watchtower already stopped"
+    return 0
+  fi
+
+  local run; run="$(active_run)"
+  if [ -n "$run" ] && [ -t 0 ] && [ "${WT_ASSUME_YES:-0}" != "1" ]; then
+    warn "a run is in progress: $(echo "$run" | tr '|' ' ')"
+    printf '%s' "Stopping now leaves it half-finished. Continue? [y/N] "
+    local answer; read -r answer
+    case "$answer" in y|Y|yes|YES) ;; *) warn "cancelled"; return 1 ;; esac
+  fi
+
+  say "stopping watchtower (pid ${pid})…"
+  kill -TERM "$pid" 2>/dev/null || true
+
+  local i=0
+  while [ "$i" -lt 10 ]; do
+    app_pid >/dev/null || { ok "watchtower stopped"; return 0; }
+    sleep 1
+    i=$((i + 1))
+  done
+
+  pid="$(app_pid)"
+  if [ -n "$pid" ]; then
+    warn "no clean exit, sending SIGKILL to ${pid}"
+    kill -KILL "$pid" 2>/dev/null || true
+    sleep 1
+  fi
+  [ -z "$(app_pid)" ] && { ok "watchtower stopped"; return 0; }
+  err "could not stop watchtower"
+  return 1
+}
+
+restart_app() { stop_app && start_app; }
+
+show_status() {
+  printf '%s\n' "${B}watchtower v2${RESET}  ${DIM}${ROOT}${RESET}"
+
+  local pid; pid="$(app_pid)"
+  if app_http_ok; then
+    printf '  app     %s🟢 up%s   %s   pid %s\n' "$GREEN" "$RESET" "$APP_URL" "$pid"
+  elif [ -n "$pid" ]; then
+    printf '  app     %s🟡 starting%s   process %s, not answering on %s\n' "$YELLOW" "$RESET" "$pid" "$APP_URL"
+  else
+    printf '  app     %s🔴 down%s   %s\n' "$RED" "$RESET" "$APP_URL"
+  fi
+
+  local state; state="$(db_service_state)"
+  [ "$state" = "unknown" ] && state="manual"
+  if port_open "$DB_PORT"; then
+    printf '  mongo   %s🟢 up%s   127.0.0.1:%s   %s\n' "$GREEN" "$RESET" "$DB_PORT" "$state"
+  else
+    printf '  mongo   %s🔴 down%s   127.0.0.1:%s   %s\n' "$RED" "$RESET" "$DB_PORT" "$state"
+  fi
+
+  local run; run="$(active_run)"
+  if [ -n "$run" ]; then
+    printf '  run     %s⏳ %s%s  %s / %s\n' "$CYAN" "${run%%|*}" "$RESET" \
+      "$(echo "$run" | cut -d'|' -f2)" "$(echo "$run" | cut -d'|' -f3)"
+  elif app_http_ok; then
+    printf '  run     %s—%s      none active\n' "$DIM" "$RESET"
+  fi
+}
+
+tail_logs() {
+  if [ ! -f "$APP_LOG" ]; then
+    err "no log yet at ${APP_LOG}"
+    return 1
+  fi
+  tail -n "${1:-40}" "$APP_LOG"
+}
+
+open_dash() {
+  [ -d /Applications ] && open "$APP_URL" || say "$APP_URL"
+}
+
+install_self() {
+  local target_dir="$HOME/.local/bin"
+  mkdir -p "$target_dir"
+  ln -sf "$SOURCE" "$target_dir/wt"
+  ok "installed → ${target_dir}/wt"
+
+  case ":$PATH:" in
+    *":$target_dir:"*) ok "'wt' is on your PATH — try: wt status" ;;
+    *) warn "$target_dir is not on your PATH; add this to ~/.zshrc:"
+       say '    export PATH="$HOME/.local/bin:$PATH"' ;;
+  esac
+}
+
+usage() {
+  cat <<EOF
+${B}wt${RESET} — watchtower v2 controller
+
+  wt                 interactive menu
+  wt status          app + mongo + active run
+  wt start | up      start mongo (if needed) then the web UI
+  wt stop  | down    stop the web UI
+  wt restart         restart the web UI
+  wt db up|down|restart|status
+  wt all restart     restart mongo and the web UI
+  wt logs [n]        tail data/app.log
+  wt open            open ${APP_URL}
+  wt install         symlink to ~/.local/bin/wt
+
+env: WT_PORT=${APP_PORT}  WT_DB_PORT=${DB_PORT}  WT_ASSUME_YES=1 skips prompts
+EOF
+}
+
+menu() {
+  local choice answer
+  while :; do
+    clear 2>/dev/null || true
+    printf '%s\n' "${B}watchtower v2${RESET} ${DIM}— amin's tower${RESET}"
+    show_status
+    cat <<EOF
+
+  ${B}1${RESET}) status                  ${B}6${RESET}) start mongo
+  ${B}2${RESET}) start app               ${B}7${RESET}) stop mongo
+  ${B}3${RESET}) stop app                ${B}8${RESET}) restart mongo
+  ${B}4${RESET}) restart app             ${B}9${RESET}) restart everything
+  ${B}5${RESET}) open dashboard          ${B}l${RESET}) tail log
+                                    ${B}q${RESET}) quit
+EOF
+    printf '\n%s' "› "
+    read -r choice || exit 0
+    echo
+    case "$choice" in
+      1) show_status ;;
+      2) start_app ;;
+      3) stop_app ;;
+      4) restart_app ;;
+      5) open_dash ;;
+      6) start_db ;;
+      7) stop_db ;;
+      8) stop_db && start_db ;;
+      9) stop_app; stop_db; start_db && start_app ;;
+      l|L) tail_logs ;;
+      q|Q) exit 0 ;;
+      "") ;;
+      *) warn "unknown choice: $choice" ;;
+    esac
+    printf '\n%s' "press enter to continue…"
+    read -r answer || exit 0
+  done
+}
+
+# --- dispatch -------------------------------------------------------------
+
+cmd="${1:-}"
+[ $# -gt 0 ] && shift
+
+case "$cmd" in
+  "" )              [ -t 0 ] && menu || show_status ;;
+  status|st)        show_status ;;
+  start|up)         start_app ;;
+  stop|down)        stop_app ;;
+  restart)          restart_app ;;
+  db)
+    sub="${1:-status}"
+    case "$sub" in
+      up|start) start_db ;;
+      down|stop) stop_db ;;
+      restart) stop_db && start_db ;;
+      status) show_status ;;
+      *) usage; exit 2 ;;
+    esac ;;
+  all)
+    sub="${1:-restart}"
+    case "$sub" in
+      restart) stop_app; stop_db; start_db && start_app ;;
+      start|up) start_db && start_app ;;
+      stop|down) stop_app; stop_db ;;
+      *) usage; exit 2 ;;
+    esac ;;
+  logs)             tail_logs "${1:-40}" ;;
+  open)             open_dash ;;
+  install)          install_self ;;
+  help|-h|--help)   usage ;;
+  *) err "unknown command: $cmd"; echo; usage; exit 2 ;;
+esac
