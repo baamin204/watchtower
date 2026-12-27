@@ -49,6 +49,44 @@ cd watchtower
 
 Options: `./install.sh --skip-tools`, `--skip-mongo`, `--help`.
 
+After installing you can also use the `wt` helper:
+
+```bash
+./scripts/wt install    # adds the `wt` command to ~/.local/bin
+wt start                # starts MongoDB (if needed) and the UI
+```
+
+### Installing from a private repository
+
+If this repository is private, the person installing it needs read access first. Pick one:
+
+1. **Add them as a collaborator** (recommended for an ongoing setup):
+   repo → **Settings → Collaborators → Add people**. Once they accept the invite they clone with
+   their own GitHub account:
+   ```bash
+   # HTTPS: Git prompts for username + a Personal Access Token (or uses Git Credential Manager)
+   git clone https://github.com/baamin204/watchtower.git
+   # or SSH (after adding their SSH key to their GitHub account):
+   git clone git@github.com:baamin204/watchtower.git
+   ```
+2. **Send a ZIP snapshot** (no GitHub account or collaborator access needed): repo → **Code → Download ZIP**,
+   send the archive, then:
+   ```bash
+   unzip watchtower-main.zip && cd watchtower-main
+   ./install.sh && ./run.sh
+   ```
+3. **Give a fine-grained read-only token** for this one repository (Contents: Read-only):
+   ```bash
+   git clone https://<TOKEN>@github.com/baamin204/watchtower.git
+   ```
+   Revoke the token when the install is done. Note that the token appears in shell history.
+4. **Make the repository public** temporarily/permanently: repo → **Settings → General → Danger Zone →
+   Change repository visibility**. Secrets (`.env`), runtime data, the chaos dataset, and personal
+   target files are gitignored, but review the code once more before publishing.
+
+The repository does not contain `config/.env`, `data/`, `chaos/`, or `programs/*.json`; `./install.sh`
+creates `config/.env` from `config/.env.example` on the new machine.
+
 ### Manual installation
 
 ```bash
